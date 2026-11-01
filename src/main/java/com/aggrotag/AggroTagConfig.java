@@ -120,6 +120,9 @@ public interface AggroTagConfig extends Config {
     @ConfigSection(name = "NPC Outline", description = "Settings for drawing an outline around aggressive NPCs", position = 25, closedByDefault = true)
     String npcOutlineSection = "npcOutlineSection";
 
+    @ConfigSection(name = "NPC Tile", description = "Settings for highlighting the tiles under aggressive NPCs, alongside or instead of the outline", position = 26, closedByDefault = true)
+    String npcTileSection = "npcTileSection";
+
     @ConfigSection(name = "NPC ID & Level", description = "Options for showing NPC IDs and Combat Levels on tags", position = 50, closedByDefault = true)
     String npcIdSection = "npcIdSection";
 
@@ -280,6 +283,51 @@ public interface AggroTagConfig extends Config {
     @ConfigItem(keyName = "npcOutlineOpacity", name = "Outline Opacity", description = "Adjust the opacity of the NPC outline (0 is fully transparent, 100 is fully opaque).", position = 7, section = npcOutlineSection)
     default int npcOutlineOpacity() {
         return 100;
+    }
+
+    // ── NPC TILE ───────────────────────────────────────────────────────────────
+
+    @ConfigItem(keyName = "npcTileAggressive", name = "Tile Aggressive NPCs", description = "Highlight the tiles under aggressive NPCs that are not currently targeting you.", position = 1, section = npcTileSection)
+    default boolean npcTileAggressive() {
+        return false;
+    }
+
+    @ConfigItem(keyName = "npcTileTargeting", name = "Tile Targeting-You NPCs", description = "Highlight the tiles under NPCs that are actively targeting/chasing you.", position = 2, section = npcTileSection)
+    default boolean npcTileTargeting() {
+        return false;
+    }
+
+    @ConfigItem(keyName = "npcTileAggroColor", name = "Tile Aggro Color", description = "Color of the tile for NPCs that would attack you on approach.", position = 3, section = npcTileSection)
+    default Color npcTileAggroColor() {
+        return new Color(255, 60, 60, 230);
+    }
+
+    @ConfigItem(keyName = "npcTileTargetingYouColor", name = "Tile Targeting-You Color", description = "Color of the tile when an NPC is actively targeting/chasing you right now.", position = 4, section = npcTileSection)
+    default Color npcTileTargetingYouColor() {
+        return new Color(255, 140, 0, 255);
+    }
+
+    @ConfigItem(keyName = "npcTileTrueTile", name = "Snap to True Tile", description = "<html>Draws the tile on the server's strict grid (True Tile), covering the tiles<br>the NPC actually occupies, rather than gliding smoothly with its animation.<br>Large NPCs (e.g. a 2x2 Demonic gorilla) get their whole footprint highlighted either way.</html>", position = 5, section = npcTileSection)
+    default boolean npcTileTrueTile() {
+        return true;
+    }
+
+    @Range(min = 1, max = 10)
+    @ConfigItem(keyName = "npcTileBorderWidth", name = "Tile Border Width", description = "Width of the tile's border.", position = 6, section = npcTileSection)
+    default int npcTileBorderWidth() {
+        return 2;
+    }
+
+    @Range(min = 0, max = 100)
+    @ConfigItem(keyName = "npcTileBorderOpacity", name = "Tile Border Opacity", description = "Adjust the opacity of the tile's border (0 is fully transparent, 100 is fully opaque).", position = 7, section = npcTileSection)
+    default int npcTileBorderOpacity() {
+        return 100;
+    }
+
+    @Range(min = 0, max = 100)
+    @ConfigItem(keyName = "npcTileFillOpacity", name = "Tile Fill Opacity", description = "Adjust the opacity of the tile's fill (0 is fully transparent, 100 is fully opaque).", position = 8, section = npcTileSection)
+    default int npcTileFillOpacity() {
+        return 10;
     }
 
     // ── AGGRESSION RADIUS ──────────────────────────────────────────────────────
