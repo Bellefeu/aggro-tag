@@ -23,6 +23,7 @@
 | **Minigame Mode** | Automatically disables the plugin or reduces visual clutter inside instances like the Inferno, NMZ, Raids, and Colosseum. |
 | **Single Combat Dimming** | Dims tags for NPCs that can't currently reach you when your combat slot is occupied. |
 | **NPC Outline** | Draw a customizable outline around aggressive and targeting NPCs. |
+| **NPC Tile** | Highlight the tiles under aggressive and targeting NPCs, covering their full size (e.g. 2x2 for a Demonic gorilla). Use it alongside the outline or instead of it. |
 | **Goading Potion** | Syncs with goading potion chat messages to automatically adjust your aggression radius. |
 
 ---
@@ -96,6 +97,19 @@ All options are in the RuneLite config panel under **Aggro Tag**.
 | Outline Width | 1 | Width of the NPC outline |
 | Outline Feather | 3 | How much to feather/blur the NPC outline |
 | Outline Opacity | 100 | Adjust the opacity of the NPC outline |
+
+### NPC Tile
+Turn off the outline and turn these on to mark NPCs by their tiles instead.
+
+| Option | Default | Description |
+|---|---|---|
+| Tile Aggressive / Targeting-You NPCs | Off | Highlight the tiles under aggressive or chasing NPCs, covering the NPC's full size |
+| Tile Aggro Color | Red | Color of the tile for NPCs that would attack you on approach |
+| Tile Targeting-You Color | Orange | Color of the tile when an NPC is actively targeting/chasing you right now |
+| Snap to True Tile | On | Draws the tiles the NPC occupies on the server grid; off makes the tile glide with the NPC's animation |
+| Tile Border Width | 2 | Width of the tile's border |
+| Tile Border Opacity | 100 | Adjust the opacity of the tile's border |
+| Tile Fill Opacity | 10 | Adjust the opacity of the tile's fill |
 
 ### Aggression Radius
 | Option | Default | Description |

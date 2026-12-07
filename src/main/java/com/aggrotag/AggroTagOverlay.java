@@ -719,6 +719,15 @@ public class AggroTagOverlay extends Overlay {
             modelOutlineRenderer.drawOutline(npc, plugin.getConfig().npcOutlineWidth(), outlineColor, plugin.getConfig().npcOutlineFeather());
         }
 
+        // Like the outline, the tile ignores the Hide Aggro / Hide Targeting flags,
+        // which only suppress the name or square marker.
+        boolean useTile = (isTargetingPlayer && plugin.getConfig().npcTileTargeting()) || (!isTargetingPlayer && plugin.getConfig().npcTileAggressive());
+        if (isCombatState && useTile) {
+            Color tileColor = isTargetingPlayer ? plugin.getConfig().npcTileTargetingYouColor()
+                    : plugin.getConfig().npcTileAggroColor();
+            renderNpcTile(graphics, npc, tileColor);
+        }
+
         if (showName) {
             if (useSquare) {
                 int sSize = plugin.getConfig().squareSize();
@@ -884,6 +893,74 @@ public class AggroTagOverlay extends Overlay {
 
         // Always restore the composite regardless of which path was taken above
         graphics.setComposite(savedComposite);
+    }
+
+    /**
+     * Highlights every tile under the NPC's footprint, like RuneLite's NPC
+     * Indicators. The caller's composite already carries the base opacity and
+     * single-combat dimming, so only the tile's own opacities are applied here.
+     */
+    private void renderNpcTile(Graphics2D graphics, NPC npc, Color tileColor) {
+        AggroTagConfig config = plugin.getConfig();
+        var worldView = client.getTopLevelWorldView();
+        if (worldView == null) {
+            return;
+        }
+
+        NPCComposition comp = npc.getTransformedComposition();
+        if (comp == null)
+            comp = npc.getComposition();
+        int size = comp != null ? comp.getSize() : 1;
+
+        boolean useTrueTile = config.npcTileTrueTile();
+        LocalPoint swLocal = null;
+        if (useTrueTile) {
+            WorldPoint npcLocation = plugin.getStableLocation(npc); // Debounced anchor
+            if (npcLocation != null) {
+                swLocal = LocalPoint.fromWorld(worldView, npcLocation);
+            }
+        }
+
+        LocalPoint center = tileAreaCenter(swLocal, npc.getLocalLocation(), size, useTrueTile);
+        if (center == null) {
+            return;
+        }
+
+        Polygon tilePoly = Perspective.getCanvasTileAreaPoly(client, center, size);
+        if (tilePoly == null) {
+            return;
+        }
+
+        int fillAlpha = (int) (tileColor.getAlpha() * (config.npcTileFillOpacity() / 100f));
+        int borderAlpha = (int) (tileColor.getAlpha() * (config.npcTileBorderOpacity() / 100f));
+
+        Stroke savedStroke = graphics.getStroke();
+        graphics.setColor(new Color(tileColor.getRed(), tileColor.getGreen(), tileColor.getBlue(), fillAlpha));
+        graphics.fill(tilePoly);
+        graphics.setColor(new Color(tileColor.getRed(), tileColor.getGreen(), tileColor.getBlue(), borderAlpha));
+        graphics.setStroke(new BasicStroke(config.npcTileBorderWidth()));
+        graphics.draw(tilePoly);
+        graphics.setStroke(savedStroke);
+    }
+
+    /**
+     * Local-space centre of the {@code size x size} area the tile highlight
+     * covers, or {@code null} when its anchor is outside the scene.
+     *
+     * <p>True tile snaps to the server grid: the south-west tile shifted by
+     * half the extra footprint, so a 2x2 NPC centres on the corner its four
+     * tiles share. Smooth placement follows the animated model, whose local
+     * location is already the centre of its footprint.</p>
+     */
+    static LocalPoint tileAreaCenter(LocalPoint swLocal, LocalPoint animatedLocal, int size, boolean useTrueTile) {
+        if (!useTrueTile) {
+            return animatedLocal;
+        }
+        if (swLocal == null) {
+            return null;
+        }
+        int sizeOffset = (size - 1) * (Perspective.LOCAL_TILE_SIZE / 2);
+        return swLocal.plus(sizeOffset, sizeOffset);
     }
 
     /**

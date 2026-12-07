@@ -3,14 +3,24 @@ package com.aggrotag;
 import com.google.gson.Gson;
 
 import java.awt.Color;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import net.runelite.api.NPC;
+import net.runelite.api.Perspective;
+import net.runelite.api.coords.LocalPoint;
 import net.runelite.client.config.ConfigItem;
+import net.runelite.client.config.ConfigSection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AggroTagRulesTest {
@@ -79,6 +89,104 @@ class AggroTagRulesTest {
         // The colour picker must sit directly above the toggle that overrides it,
         // matching the Radius Color / Color by Attack Style pairing.
         assertTrue(color.position() < byStyle.position());
+    }
+
+    /**
+     * The tile highlight is opt-in: existing users keep the outline they already
+     * see. Its colours match the outline's, so swapping one for the other keeps
+     * the same red/orange meaning.
+     */
+    @Test
+    void shipsTheTileHighlightOffAndKeepsTheOutlineOn() {
+        AggroTagConfig defaults = new AggroTagConfig() { };
+
+        assertTrue(defaults.npcOutlineAggressive());
+        assertTrue(defaults.npcOutlineTargeting());
+        assertFalse(defaults.npcTileAggressive());
+        assertFalse(defaults.npcTileTargeting());
+
+        assertEquals(defaults.npcOutlineAggroColor(), defaults.npcTileAggroColor());
+        assertEquals(defaults.npcOutlineTargetingYouColor(), defaults.npcTileTargetingYouColor());
+        // Same default as the radius' Snap to True Tile.
+        assertEquals(defaults.radiusTrueTile(), defaults.npcTileTrueTile());
+        assertEquals(2, defaults.npcTileBorderWidth());
+        assertEquals(100, defaults.npcTileBorderOpacity());
+        assertEquals(10, defaults.npcTileFillOpacity());
+    }
+
+    @Test
+    void groupsTheTileOptionsInTheirOwnSectionDirectlyBelowTheOutline() throws ReflectiveOperationException {
+        int outline = sectionPosition("npcOutlineSection");
+        int tile = sectionPosition("npcTileSection");
+        for (Field f : AggroTagConfig.class.getDeclaredFields()) {
+            ConfigSection section = f.getAnnotation(ConfigSection.class);
+            if (section != null && !f.getName().equals("npcTileSection")) {
+                assertFalse(section.position() > outline && section.position() <= tile,
+                        f.getName() + " sits between the outline and tile sections");
+            }
+        }
+        assertTrue(outline < tile);
+
+        for (String key : new String[] { "npcTileAggressive", "npcTileTargeting", "npcTileAggroColor",
+                "npcTileTargetingYouColor", "npcTileTrueTile", "npcTileBorderWidth", "npcTileBorderOpacity",
+                "npcTileFillOpacity" }) {
+            ConfigItem item = AggroTagConfig.class.getMethod(key).getAnnotation(ConfigItem.class);
+            assertEquals(AggroTagConfig.npcTileSection, item.section(), key);
+        }
+    }
+
+    /**
+     * Two entries in the same slot render in an arbitrary order. Section headers
+     * share the top-level slots with the items that have no section.
+     */
+    @Test
+    void noTwoConfigEntriesShareAPosition() {
+        Map<String, Set<Integer>> taken = new HashMap<>();
+        for (Method m : AggroTagConfig.class.getMethods()) {
+            ConfigItem item = m.getAnnotation(ConfigItem.class);
+            if (item != null) {
+                assertTrue(taken.computeIfAbsent(item.section(), k -> new HashSet<>()).add(item.position()),
+                        m.getName() + " reuses position " + item.position() + " in '" + item.section() + "'");
+            }
+        }
+        for (Field f : AggroTagConfig.class.getDeclaredFields()) {
+            ConfigSection section = f.getAnnotation(ConfigSection.class);
+            if (section != null) {
+                assertTrue(taken.computeIfAbsent("", k -> new HashSet<>()).add(section.position()),
+                        f.getName() + " reuses top-level position " + section.position());
+            }
+        }
+    }
+
+    // Scene tile (10, 20). LocalPoint.fromWorld puts an NPC's south-west tile at its centre.
+    private static final LocalPoint SOUTH_WEST = new LocalPoint(
+            10 * Perspective.LOCAL_TILE_SIZE + Perspective.LOCAL_HALF_TILE_SIZE,
+            20 * Perspective.LOCAL_TILE_SIZE + Perspective.LOCAL_HALF_TILE_SIZE, -1);
+    // The model part-way through a step north-east.
+    private static final LocalPoint ANIMATED = new LocalPoint(1400, 2650, -1);
+
+    @Test
+    void trueTileCoversTheNpcsWholeFootprint() {
+        // 1x1: the south-west tile is the footprint.
+        assertEquals(new LocalPoint(1344, 2624, -1), AggroTagOverlay.tileAreaCenter(SOUTH_WEST, ANIMATED, 1, true));
+        // 2x2 (e.g. a Demonic gorilla): the corner its four tiles share.
+        assertEquals(new LocalPoint(1408, 2688, -1), AggroTagOverlay.tileAreaCenter(SOUTH_WEST, ANIMATED, 2, true));
+        // 3x3: the middle tile, (11, 21).
+        assertEquals(new LocalPoint(1472, 2752, -1), AggroTagOverlay.tileAreaCenter(SOUTH_WEST, ANIMATED, 3, true));
+    }
+
+    @Test
+    void smoothPlacementFollowsTheAnimatedModel() {
+        assertEquals(ANIMATED, AggroTagOverlay.tileAreaCenter(SOUTH_WEST, ANIMATED, 1, false));
+        assertEquals(ANIMATED, AggroTagOverlay.tileAreaCenter(SOUTH_WEST, ANIMATED, 2, false));
+        // The true tile is not looked up in smooth mode.
+        assertEquals(ANIMATED, AggroTagOverlay.tileAreaCenter(null, ANIMATED, 2, false));
+    }
+
+    @Test
+    void skipsTheTileWhenItsAnchorIsOutsideTheScene() {
+        assertNull(AggroTagOverlay.tileAreaCenter(null, ANIMATED, 2, true));
+        assertNull(AggroTagOverlay.tileAreaCenter(SOUTH_WEST, null, 2, false));
     }
 
     @Test
@@ -249,6 +357,10 @@ class AggroTagRulesTest {
             assertEquals(allStyles, data.getAttackStyle(id));
             assertEquals(Boolean.FALSE, data.isAggressive(id));
         }
+    }
+
+    private static int sectionPosition(String field) throws NoSuchFieldException {
+        return AggroTagConfig.class.getDeclaredField(field).getAnnotation(ConfigSection.class).position();
     }
 
     private static NPC npc(String name, int id) {
